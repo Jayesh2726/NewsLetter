@@ -16,7 +16,7 @@ export default function NewsletterPage({ college, event }) {
           <p className="nl-event-date">{event.date}</p>
         </div>
 
-        {/* PARAGRAPH FIRST — always above photos */}
+        {/* PARAGRAPH — always at top, full priority */}
         <div className="nl-description">
           {event.description.split(/\n+/).map((p, i) => (
             <p key={i} className="nl-para">
@@ -25,7 +25,7 @@ export default function NewsletterPage({ college, event }) {
           ))}
         </div>
 
-        {/* PHOTOS BELOW — take remaining space only */}
+        {/* PHOTOS — below paragraph, fill remaining space */}
         {images.length > 0 && (
           <div className="nl-photos">
             <ImageGallery images={images} layout={event.layout} />
