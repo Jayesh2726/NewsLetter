@@ -5,18 +5,25 @@ export default function ImageGallery({ images, layout = "auto" }) {
 
   const chosen = layout === "auto" ? pickAuto(images) : layout;
 
+  // SINGLE — one image fills full remaining space
   if (chosen === "single" || images.length === 1) {
     return (
       <div className="nl-gallery nl-gallery-single">
         {images.map((img, i) => (
-          <figure key={i} className={`nl-fig ${images.length === 1 ? "nl-fig-full" : ""}`}>
-            <SafeImage src={img.src} alt={img.alt} missing={img.missing} className="nl-img" />
+          <figure key={i} className="nl-fig nl-fig-full">
+            <SafeImage
+              src={img.src}
+              alt={img.alt}
+              missing={img.missing}
+              className="nl-img"
+            />
           </figure>
         ))}
       </div>
     );
   }
 
+  // HERO — first big, rest in strip
   if (chosen === "hero") {
     const [hero, ...rest] = images;
     return (
@@ -37,6 +44,7 @@ export default function ImageGallery({ images, layout = "auto" }) {
     );
   }
 
+  // STRIP — 2x2 grid (up to 4)
   if (chosen === "strip") {
     return (
       <div className="nl-gallery nl-gallery-strip">
@@ -49,13 +57,14 @@ export default function ImageGallery({ images, layout = "auto" }) {
     );
   }
 
+  // MOSAIC — mixed sizes
   if (chosen === "mosaic") {
     return (
       <div className="nl-gallery nl-gallery-mosaic">
         {images.map((img, i) => (
           <figure
             key={i}
-            className={`nl-fig nl-mosaic-cell nl-mosaic-${i % 6} ratio-${img.ratio} ${
+            className={`nl-fig nl-mosaic-cell nl-mosaic-${i % 6} ${
               img.featured ? "nl-featured" : ""
             }`}
           >
@@ -66,13 +75,14 @@ export default function ImageGallery({ images, layout = "auto" }) {
     );
   }
 
-  // default grid
+  // DEFAULT GRID — responsive
+  const cols = Math.min(images.length, 3);
   return (
-    <div className={`nl-gallery nl-gallery-grid cols-${Math.min(images.length, 3)}`}>
+    <div className={`nl-gallery nl-gallery-grid cols-${cols}`}>
       {images.map((img, i) => (
         <figure
           key={i}
-          className={`nl-fig ratio-${img.ratio} ${img.featured ? "nl-featured" : ""}`}
+          className={`nl-fig ${img.featured ? "nl-featured" : ""}`}
         >
           <SafeImage src={img.src} alt={img.alt} missing={img.missing} className="nl-img" />
         </figure>

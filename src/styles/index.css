@@ -123,7 +123,7 @@ body {
   gap: 3mm;
 }
 
-/* Title — always at top, never shrinks */
+/* TITLE — fixed at top, never shrink */
 .nl-title-block {
   flex: 0 0 auto;
   border-left: 4px solid var(--gold);
@@ -145,18 +145,18 @@ body {
   letter-spacing: 0.02em;
 }
 
-/* PARAGRAPH — takes space it needs, NEVER shrinks below its content */
+/* ⭐ PARAGRAPH — HIGH PRIORITY, NEVER SHRINKS BELOW CONTENT */
 .nl-description {
-  flex: 0 1 auto; /* grows if room, but doesn't force-shrink */
+  flex: 0 1 auto;          /* ← KEY: content height ghete, kadhi shrink nahi hot */
   min-height: 0;
   font-size: 9pt;
   line-height: 1.5;
   text-align: justify;
   color: var(--charcoal);
-  overflow: hidden;
   column-count: 2;
   column-gap: 7mm;
   column-rule: 0.3mm solid rgba(198, 154, 69, 0.35);
+  overflow: hidden;
 }
 .nl-para {
   margin: 0 0 1.5mm;
@@ -167,9 +167,9 @@ body {
   text-indent: 0;
 }
 
-/* PHOTOS — only take the REMAINING space below text */
+/* ⭐ PHOTOS — take ONLY remaining space (khali gap madhe) */
 .nl-photos {
-  flex: 1 1 auto; /* fills remaining, but never overlaps text */
+  flex: 1 1 auto;          /* ← KEY: urleल्या gap madhe baste */
   min-height: 0;
   overflow: hidden;
   display: flex;
@@ -178,38 +178,43 @@ body {
 /* ================== GALLERY ================== */
 .nl-gallery {
   display: grid;
-  gap: 2.5mm;
+  gap: 3mm;
   width: 100%;
   height: 100%;
   align-content: stretch;
   min-height: 0;
 }
 
-/* Grid */
+/* Grid columns */
 .nl-gallery-grid.cols-1 { grid-template-columns: 1fr; }
 .nl-gallery-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
 .nl-gallery-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
 
-/* Figure */
+/* ⭐ FIGURE — WITH BORDER (photo la frame) */
 .nl-fig {
   margin: 0;
   background: var(--ivory);
-  border: 1px solid rgba(23, 59, 87, 0.12);
-  border-radius: 1.5mm;
+  border: 1.5mm solid var(--navy);   /* ← KEY: navy border */
+  border-radius: 2mm;
+  padding: 0.8mm;                     /* ← inner white padding */
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
   min-height: 0;
+  box-sizing: border-box;
 }
+
+/* ⭐ IMAGE — object-fit: contain (no stretch, fits gap) */
 .nl-img {
   width: 100%;
   height: 100%;
   object-fit: contain;
   display: block;
+  border-radius: 1mm;
 }
 
-/* Single */
+/* SINGLE — fill entire remaining gap */
 .nl-gallery-single {
   grid-template-columns: 1fr;
 }
@@ -217,7 +222,7 @@ body {
   height: 100%;
 }
 
-/* Hero */
+/* HERO */
 .nl-gallery-hero {
   grid-template-columns: 1.6fr 1fr;
   grid-template-rows: 1fr 1fr;
@@ -239,12 +244,13 @@ body {
   display: contents;
 }
 
-/* Strip */
+/* STRIP — 2x2 */
 .nl-gallery-strip {
   grid-template-columns: repeat(2, 1fr);
+  grid-template-rows: repeat(2, 1fr);
 }
 
-/* Mosaic */
+/* MOSAIC */
 .nl-gallery-mosaic {
   grid-template-columns: repeat(4, 1fr);
   grid-template-rows: repeat(3, 1fr);
@@ -259,7 +265,7 @@ body {
 .nl-mosaic-4 { grid-column: span 1; grid-row: span 1; }
 .nl-mosaic-5 { grid-column: span 1; grid-row: span 1; }
 
-/* Featured */
+/* FEATURED */
 .nl-fig.nl-featured {
   grid-column: span 2 !important;
   grid-row: span 2 !important;
