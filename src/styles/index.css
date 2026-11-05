@@ -147,13 +147,13 @@ body {
 
 /* ⭐ PARAGRAPH — HIGH PRIORITY, NEVER SHRINKS BELOW CONTENT */
 .nl-description {
-  flex: 0 1 auto;          /* ← KEY: content height ghete, kadhi shrink nahi hot */
+  flex: 0 0 auto;          /* ← KEY: content height ghete, kadhi shrink nahi hot */
   min-height: 0;
-  font-size: 9pt;
+  font-size: 10pt;
   line-height: 1.5;
   text-align: justify;
   color: var(--charcoal);
-  column-count: 2;
+  column-count:1;
   column-gap: 7mm;
   column-rule: 0.3mm solid rgba(198, 154, 69, 0.35);
   overflow: hidden;
