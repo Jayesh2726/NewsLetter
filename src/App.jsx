@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Printer, Download, Eye, PanelLeft, Plus, Trash2 } from "lucide-react";
+import { Printer, Download, Eye, PanelLeft, Plus, Trash2, FileJson } from "lucide-react";
 import defaultData from "./data/events.json";
 import Header from "./components/Header";
 import EventCard from "./components/EventCard";
@@ -7,6 +7,10 @@ import NewsletterPage from "./components/NewsletterPage";
 import Toolbar from "./components/Toolbar";
 import PageNavigation from "./components/PageNavigation";
 import AddEventModal from "./components/AddEventModal";
+
+// Drag and Drop Imports
+import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
+import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
 
 const STORAGE_KEY = "sspit-newsletter-v1";
 
@@ -21,7 +25,13 @@ export default function App() {
 
   const selectedEvent = data.events[selectedIdx];
 
-  // Persist edits
+  // Drag and Drop Sensors
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  );
+
+  // Persist edits to LocalStorage
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
@@ -45,7 +55,33 @@ export default function App() {
     return () => window.removeEventListener("resize", compute);
   }, []);
 
-  /* ---------- edit handlers ---------- */
+  /* ---------- Drag & Drop Handler ---------- */
+  const handleDragEnd = (event) => {
+    const { active, over } = event;
+    if (over && active.id !== over.id) {
+      const oldIndex = data.events.findIndex((e) => e.id === active.id);
+      const newIndex = data.events.findIndex((e) => e.id === over.id);
+      
+      const newEvents = arrayMove(data.events, oldIndex, newIndex);
+      setData((d) => ({ ...d, events: newEvents }));
+      
+      setSelectedIdx(newIndex);
+      setShowAllPages(false);
+    }
+  };
+
+  /* ---------- Export JSON ---------- */
+  const handleExportJson = () => {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "events.json";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  /* ---------- Edit Handlers ---------- */
   const patchEvent = (patch) =>
     setData((d) => ({
       ...d,
@@ -87,13 +123,9 @@ export default function App() {
     });
   };
 
-  /* ---------- add / delete event ---------- */
+  /* ---------- Add / Delete Event ---------- */
   const handleAddEvent = (newEvent) => {
-    setData((d) => ({
-      ...d,
-      events: [...d.events, newEvent],
-    }));
-    // Navin event automatic select kara
+    setData((d) => ({ ...d, events: [...d.events, newEvent] }));
     setSelectedIdx(data.events.length);
     setShowAllPages(false);
     setShowAddModal(false);
@@ -106,25 +138,15 @@ export default function App() {
       alert("Kamiत kami ek event pahije. Delete karta yet nahi.");
       return;
     }
-    const ok = window.confirm(
-      `He event delete karaych aahe ka?\n\n"${ev.title
-        .replace(/^"|"$/g, "")
-        .slice(0, 60)}..."\n\n(local edits janar — Reset daba ki events.json madhe parat yetil)`
-    );
+    const ok = window.confirm(`He event delete karaych aahe ka?\n\n"${ev.title.replace(/^"|"$/g, "").slice(0, 60)}..."`);
     if (!ok) return;
 
     const deletedIdx = data.events.findIndex((e) => e.id === id);
-
-    setData((d) => ({
-      ...d,
-      events: d.events.filter((e) => e.id !== id),
-    }));
+    setData((d) => ({ ...d, events: d.events.filter((e) => e.id !== id) }));
 
     setSelectedIdx((cur) => {
       if (deletedIdx === -1) return cur;
-      if (deletedIdx >= data.events.length - 1) {
-        return Math.max(0, data.events.length - 2);
-      }
+      if (deletedIdx >= data.events.length - 1) return Math.max(0, data.events.length - 2);
       return deletedIdx;
     });
   };
@@ -136,7 +158,7 @@ export default function App() {
     setSelectedIdx(0);
   };
 
-  /* ---------- PDF export ---------- */
+  /* ---------- PDF Export (Fixed Blank Page Bug) ---------- */
   const handleExportPdf = async () => {
     const pages = previewRef.current?.querySelectorAll(".nl-page");
     if (!pages || pages.length === 0) {
@@ -151,11 +173,24 @@ export default function App() {
     container.style.width = "210mm";
     container.style.background = "#fff";
 
-    pages.forEach((p) => {
+    pages.forEach((p, index) => {
       const clone = p.cloneNode(true);
       clone.style.transform = "none";
       clone.style.boxShadow = "none";
       clone.style.margin = "0";
+      clone.style.width = "210mm";
+      clone.style.height = "296.8mm"; // Slightly less than 297mm to prevent rounding overflow
+      clone.style.overflow = "hidden";
+      
+      // Prevent blank page after the LAST element
+      if (index < pages.length - 1) {
+        clone.style.pageBreakAfter = "always";
+        clone.style.breakAfter = "page";
+      } else {
+        clone.style.pageBreakAfter = "auto";
+        clone.style.breakAfter = "auto";
+      }
+      
       container.appendChild(clone);
     });
     document.body.appendChild(container);
@@ -173,9 +208,11 @@ export default function App() {
             backgroundColor: "#ffffff",
             logging: false,
             windowWidth: mmToPx(210),
+            windowHeight: mmToPx(296.8),
           },
           jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-          pagebreak: { mode: ["css", "legacy"], after: ".nl-page" },
+          // REMOVED 'after: ".nl-page"' to prevent double page breaks
+          pagebreak: { mode: ["css", "legacy"] }, 
         })
         .from(container)
         .save();
@@ -203,40 +240,25 @@ export default function App() {
       {/* Top bar */}
       <div className="app-topbar no-print sticky top-0 z-30 bg-navy text-ivory px-4 py-3 flex items-center justify-between shadow">
         <div className="flex items-center gap-3">
-          <button
-            onClick={() => setSidebarOpen((s) => !s)}
-            className="p-1.5 rounded hover:bg-white/10"
-            title="Toggle sidebar"
-          >
+          <button onClick={() => setSidebarOpen((s) => !s)} className="p-1.5 rounded hover:bg-white/10" title="Toggle sidebar">
             <PanelLeft className="w-4 h-4" />
           </button>
           <div>
-            <p className="text-[10px] uppercase tracking-widest text-gold font-semibold">
-              Newsletter Generator &amp; Editor
-            </p>
-            <h1 className="text-sm font-semibold font-marathi leading-tight">
-              श्रीमती शरच्चंद्रिका सुरेश पाटील इन्स्टिट्यूट ऑफ टेक्नॉलॉजी, चोपडा
-            </h1>
+            <p className="text-[10px] uppercase tracking-widest text-gold font-semibold">Newsletter Generator &amp; Editor</p>
+            <h1 className="text-sm font-semibold font-marathi leading-tight">श्रीमती शरच्चंद्रिका सुरेश पाटील इन्स्टिट्यूट ऑफ टेक्नॉलॉजी, चोपडा</h1>
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <button
-            onClick={() => setShowAllPages((v) => !v)}
-            className="tb-btn !bg-white/10 !text-ivory !border-white/20"
-          >
-            <Eye className="w-4 h-4" />
-            {showAllPages ? "Focus page" : "Show all"}
+          <button onClick={handleExportJson} className="tb-btn !bg-white/10 !text-ivory !border-white/20" title="Download updated events.json">
+            <FileJson className="w-4 h-4" /> Export JSON
           </button>
-          <button
-            onClick={handlePrint}
-            className="tb-btn !bg-white/10 !text-ivory !border-white/20"
-          >
+          <button onClick={() => setShowAllPages((v) => !v)} className="tb-btn !bg-white/10 !text-ivory !border-white/20">
+            <Eye className="w-4 h-4" /> {showAllPages ? "Focus page" : "Show all"}
+          </button>
+          <button onClick={handlePrint} className="tb-btn !bg-white/10 !text-ivory !border-white/20">
             <Printer className="w-4 h-4" /> Print
           </button>
-          <button
-            onClick={handleExportPdf}
-            className="tb-btn !bg-gold !text-navy !border-gold font-bold"
-          >
+          <button onClick={handleExportPdf} className="tb-btn !bg-gold !text-navy !border-gold font-bold">
             <Download className="w-4 h-4" /> Download PDF
           </button>
         </div>
@@ -247,43 +269,41 @@ export default function App() {
         {sidebarOpen && (
           <aside className="app-sidebar no-print w-[260px] shrink-0 bg-[#fbfaf7] border-r border-charcoal/10 overflow-y-auto p-3">
             <div className="flex items-center justify-between mb-2 px-1">
-              <p className="text-[10px] uppercase tracking-widest text-charcoal/60 font-bold">
-                Events — one A4 page each
-              </p>
-              <button
-                onClick={() => setShowAddModal(true)}
-                className="flex items-center gap-1 text-[10.5px] font-bold text-navy hover:text-gold px-1.5 py-0.5 rounded hover:bg-white transition"
-                title="Navin event add kara"
-              >
+              <p className="text-[10px] uppercase tracking-widest text-charcoal/60 font-bold">Events — Drag to reorder</p>
+              <button onClick={() => setShowAddModal(true)} className="flex items-center gap-1 text-[10.5px] font-bold text-navy hover:text-gold px-1.5 py-0.5 rounded hover:bg-white transition">
                 <Plus className="w-3 h-3" /> ADD
               </button>
             </div>
 
-            <div className="space-y-2">
-              {data.events.map((ev, i) => (
-                <div key={ev.id} className="relative group">
-                  <EventCard
-                    event={ev}
-                    active={i === selectedIdx}
-                    onSelect={(id) => {
-                      const idx = data.events.findIndex((e) => e.id === id);
-                      setSelectedIdx(idx);
-                      setShowAllPages(false);
-                    }}
-                  />
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleDeleteEvent(ev.id);
-                    }}
-                    className="absolute top-1.5 right-1.5 opacity-0 group-hover:opacity-100 transition p-1 rounded bg-white shadow border border-charcoal/15 text-red-600 hover:bg-red-50"
-                    title="He event delete kara"
-                  >
-                    <Trash2 className="w-3 h-3" />
-                  </button>
+            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+              <SortableContext items={data.events.map((e) => e.id)} strategy={verticalListSortingStrategy}>
+                <div className="space-y-2">
+                  {data.events.map((ev, i) => (
+                    <div key={ev.id} className="relative group">
+                      <EventCard
+                        event={ev}
+                        active={i === selectedIdx}
+                        onSelect={(id) => {
+                          const idx = data.events.findIndex((e) => e.id === id);
+                          setSelectedIdx(idx);
+                          setShowAllPages(false);
+                        }}
+                      />
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteEvent(ev.id);
+                        }}
+                        className="absolute top-1.5 right-1.5 opacity-0 group-hover:opacity-100 transition p-1 rounded bg-white shadow border border-charcoal/15 text-red-600 hover:bg-red-50 z-10"
+                        title="Delete event"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
+              </SortableContext>
+            </DndContext>
           </aside>
         )}
 
@@ -291,21 +311,10 @@ export default function App() {
         <aside className="app-sidebar no-print w-[340px] shrink-0 bg-white border-r border-charcoal/10 overflow-y-auto p-4">
           <div className="mb-3 pb-3 border-b border-charcoal/10 flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <p className="text-[10px] uppercase tracking-widest text-charcoal/60 font-bold">
-                Editing
-              </p>
-              <p className="text-xs font-semibold text-navy font-marathi line-clamp-1">
-                {selectedEvent?.title.replace(/^"|"$/g, "")}
-              </p>
+              <p className="text-[10px] uppercase tracking-widest text-charcoal/60 font-bold">Editing</p>
+              <p className="text-xs font-semibold text-navy font-marathi line-clamp-1">{selectedEvent?.title.replace(/^"|"$/g, "")}</p>
             </div>
-            <PageNavigation
-              total={data.events.length}
-              current={selectedIdx}
-              onChange={(i) => {
-                setSelectedIdx(i);
-                setShowAllPages(false);
-              }}
-            />
+            <PageNavigation total={data.events.length} current={selectedIdx} onChange={(i) => { setSelectedIdx(i); setShowAllPages(false); }} />
           </div>
 
           <Toolbar
@@ -322,68 +331,23 @@ export default function App() {
           />
 
           <div className="mt-6 pt-4 border-t border-charcoal/10">
-            <p className="text-[10px] uppercase tracking-widest text-charcoal/60 font-bold mb-2">
-              College header / footer
-            </p>
+            <p className="text-[10px] uppercase tracking-widest text-charcoal/60 font-bold mb-2">College header / footer</p>
             <label className="tb-label">Header note</label>
-            <input
-              value={data.college.headerNote}
-              onChange={(e) =>
-                setData((d) => ({
-                  ...d,
-                  college: { ...d.college, headerNote: e.target.value },
-                }))
-              }
-              className="tb-input font-marathi mb-3"
-            />
+            <input value={data.college.headerNote} onChange={(e) => setData((d) => ({ ...d, college: { ...d.college, headerNote: e.target.value } }))} className="tb-input font-marathi mb-3" />
             <label className="tb-label">Footer left</label>
-            <input
-              value={data.college.footerLeft}
-              onChange={(e) =>
-                setData((d) => ({
-                  ...d,
-                  college: { ...d.college, footerLeft: e.target.value },
-                }))
-              }
-              className="tb-input font-marathi mb-3"
-            />
+            <input value={data.college.footerLeft} onChange={(e) => setData((d) => ({ ...d, college: { ...d.college, footerLeft: e.target.value } }))} className="tb-input font-marathi mb-3" />
             <label className="tb-label">Footer right</label>
-            <input
-              value={data.college.footerRight}
-              onChange={(e) =>
-                setData((d) => ({
-                  ...d,
-                  college: { ...d.college, footerRight: e.target.value },
-                }))
-              }
-              className="tb-input font-marathi"
-            />
+            <input value={data.college.footerRight} onChange={(e) => setData((d) => ({ ...d, college: { ...d.college, footerRight: e.target.value } }))} className="tb-input font-marathi" />
           </div>
         </aside>
 
         {/* Preview */}
-        <main
-          className="flex-1 min-w-0 overflow-auto bg-[#ebe8df] p-4"
-          ref={previewRef}
-        >
+        <main className="flex-1 min-w-0 overflow-auto bg-[#ebe8df] p-4" ref={previewRef}>
           <div className="app-preview-wrap space-y-6 flex flex-col items-center">
-            <div
-              className="app-preview-scaler"
-              style={{
-                transform: `scale(${scale})`,
-                transformOrigin: "top center",
-              }}
-            >
+            <div className="app-preview-scaler" style={{ transform: `scale(${scale})`, transformOrigin: "top center" }}>
               <div className="flex flex-col gap-8">
                 {visiblePages.map((ev) => (
-                  <div
-                    key={ev.id}
-                    className="shadow-2xl"
-                    onClick={() => {
-                      const idx = data.events.findIndex((e) => e.id === ev.id);
-                      setSelectedIdx(idx);
-                    }}
-                  >
+                  <div key={ev.id} className="shadow-2xl" onClick={() => { const idx = data.events.findIndex((e) => e.id === ev.id); setSelectedIdx(idx); }}>
                     <NewsletterPage college={data.college} event={ev} />
                   </div>
                 ))}
@@ -393,12 +357,7 @@ export default function App() {
         </main>
       </div>
 
-      {/* ADD EVENT MODAL */}
-      <AddEventModal
-        open={showAddModal}
-        onClose={() => setShowAddModal(false)}
-        onSave={handleAddEvent}
-      />
+      <AddEventModal open={showAddModal} onClose={() => setShowAddModal(false)} onSave={handleAddEvent} />
     </div>
   );
 }

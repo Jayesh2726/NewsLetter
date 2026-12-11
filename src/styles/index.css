@@ -1,6 +1,31 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0; /* Remove default browser margins so our exact sizes work */
+  }
+  
+  .nl-page {
+    width: 210mm !important;
+    height: 297mm !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important; /* Forces content to stay inside the page */
+    page-break-after: always;
+    break-after: page;
+    page-break-inside: avoid;
+    break-inside: avoid;
+    margin: 0 !important;
+    box-shadow: none !important;
+  }
+
+  /* Ensures images/tables do not break across pages awkwardly */
+  .nl-body, .nl-photos, .nl-description, .nl-header, .nl-footer {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+}
 
 :root {
   --navy: #173b57;
